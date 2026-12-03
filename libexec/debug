@@ -465,7 +465,7 @@ toggle_breakpoint() {
 # alive. Routing it through the debug request file would need the editor to hold a frame list that
 # matches the one on screen here, which is a second source of truth for no gain.
 open_selected_frame() {
-  local loc
+  local loc status
   loc="$("$PY" - "$SESSION_JSON" "$sel" <<'EOF'
 import json, sys
 try:
@@ -491,11 +491,13 @@ EOF
     note="editor not found at $EDITOR_BIN — cannot open $loc"
     return
   fi
-  if "$EDITOR_BIN" --open-at "$loc" >/dev/null 2>&1; then
-    note="opened frame $sel at $(rel_path "${loc%:*}"):${loc##*:}"
-  else
-    note="could not open $loc"
-  fi
+  "$EDITOR_BIN" --open-at "$loc" >/dev/null 2>&1
+  status=$?
+  case "$status" in
+    0) note="sent frame $sel at $(rel_path "${loc%:*}"):${loc##*:}" ;;
+    3) note="no editor is open on that project: $loc" ;;
+    *) note="could not send $loc (exit $status)" ;;
+  esac
 }
 
 # WAIT_TICKS -- how long to wait for the editor to publish a NEW session after a request, at 0.2s a

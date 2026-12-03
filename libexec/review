@@ -488,11 +488,13 @@ while :; do
         if [ -n "$repo_root" ] && [ ! -e "$target" ] && [ -e "$repo_root/$target" ]; then
           loc="$repo_root/$loc"
         fi
-        if "$EDITOR_BIN" --open-at "$loc" 2>/dev/null; then
-          echo "opened $loc in the editor"
-        else
-          echo "could not open $loc"
-        fi
+        "$EDITOR_BIN" --open-at "$loc" 2>/dev/null
+        status=$?
+        case "$status" in
+          0) echo "sent $loc" ;;
+          3) echo "no editor is open on that project: $loc" ;;
+          *) echo "could not send $loc (exit $status)" ;;
+        esac
       fi
       ;;
     "") ;;
