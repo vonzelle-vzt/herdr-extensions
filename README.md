@@ -813,4 +813,4 @@ is a silent failure this package prevents.
 
 ## License
 
-MIT
+[MIT](LICENSE) — Copyright 2026 Vonzelle Brown.
