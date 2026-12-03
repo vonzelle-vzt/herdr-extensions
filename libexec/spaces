@@ -80,7 +80,7 @@ fi
 
 # ---------------------------------------------------------------------------------------------
 # Resolve THIS panel's own workspace id, so closing it can be refused outright. Order of truth
-# matches open-panel.sh and resize-pane.sh: the context herdr injects for an action or event first
+# matches open-panel.sh: the context herdr injects for an action or event first
 # (it carries workspace_id directly), else the invoking pane, else whichever pane `pane list` calls
 # focused.
 # ---------------------------------------------------------------------------------------------
