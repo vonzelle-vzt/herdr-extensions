@@ -2,10 +2,9 @@
 #
 # This file is complete, valid TOML on its own (check it with
 # `python3 -c "import tomllib; tomllib.load(open('vscode-dark-modern.toml','rb'))"`), but
-# herdr-extensions never loads it as TOML — it splits out the [theme.custom] and [ui] key=value
-# lines as plain text and splices them into the user's config.toml. See apply_skin() in
-# bin/herdr-extensions for why that splicing is necessary (the user's own [theme]/[ui] tables
-# already exist, and TOML forbids redeclaring a table via a second header).
+# herdr-extensions splits out the section bodies as plain text and splices them into the user's
+# config.toml. The root [ui] body is inserted into the existing [ui] table; nested sidebar tables
+# and [theme.custom] live in the normal managed skin block.
 [theme.custom]
 accent = "#007ACC"
 panel_bg = "#1F1F1F"
@@ -29,3 +28,16 @@ accent = "#007ACC"
 pane_borders = true
 pane_gaps = false
 hide_tab_bar_when_single_tab = true
+sidebar_width = 30
+sidebar_min_width = 22
+sidebar_max_width = 34
+sidebar_collapsed_mode = "compact"
+agent_panel_sort = "priority"
+
+[ui.sidebar.agents]
+row_gap = 0
+rows = [["state_icon", { token = "workspace", fg = "#CCCCCC", bold = true }, { token = "tab", fg = "#858585", dim = true }], [{ token = "agent", fg = "#569CD6" }, { token = "state_text", fg = "#DCDCAA" }]]
+
+[ui.sidebar.spaces]
+row_gap = 0
+rows = [["state_icon", { token = "workspace", fg = "#CCCCCC", bold = true }], [{ token = "branch", fg = "#4EC9B0" }, { token = "git_status", fg = "#DCDCAA" }]]
