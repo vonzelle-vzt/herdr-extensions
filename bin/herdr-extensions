@@ -997,35 +997,33 @@ def skin_names():
 
 
 def load_skin_sections(name):
-    """[theme.custom] and [ui] key=value lines from skins/<name>.toml.
+    """Skin sections from skins/<name>.toml.
 
     Skin files are themselves complete, valid TOML (so they can be checked on their own with
     `python3 -c "import tomllib; tomllib.load(...)"`), but the installer only needs the raw lines
-    under each section — it never parses TOML generally, matching the Python 3.9 / no-tomllib
-    constraint that applies everywhere else in this file.
+    under each section. The root [ui] table is special because the user's config normally already
+    declares it, so those lines are spliced into the existing table; nested ui tables and
+    [theme.custom] can live safely inside our end-of-file managed block.
     """
     path = os.path.join(REPO, "skins", "%s.toml" % name)
     if not os.path.isfile(path):
         die("unknown skin %r — available: %s" % (name, ", ".join(skin_names()) or "(none bundled)"))
-    theme_lines, ui_lines, cur = [], [], None
+    sections, cur = {}, None
     for raw in open(path).read().splitlines():
         s = raw.strip()
-        if s == "[theme.custom]":
-            cur = "theme"
-            continue
-        if s == "[ui]":
-            cur = "ui"
+        m = re.match(r"^\[([A-Za-z0-9_.-]+)\]$", s)
+        if m:
+            cur = m.group(1)
+            sections.setdefault(cur, [])
             continue
         if s.startswith("["):
             cur = None
             continue
         if not s or s.startswith("#"):
             continue
-        if cur == "theme":
-            theme_lines.append(raw)
-        elif cur == "ui":
-            ui_lines.append(raw)
-    return theme_lines, ui_lines
+        if cur:
+            sections.setdefault(cur, []).append(raw)
+    return sections
 
 
 def _strip_skin_blocks(text):
@@ -1034,13 +1032,44 @@ def _strip_skin_blocks(text):
     return text
 
 
+def _line_key(line):
+    m = re.match(r"^\s*([A-Za-z0-9_.-]+)\s*=", line)
+    return m.group(1) if m else None
+
+
+def _remove_section_keys(text, section, keys):
+    """Remove existing key assignments from one TOML table before splicing managed skin values.
+
+    Without this, a skin key that the user already has in [ui] makes the config invalid with a
+    duplicate-key parse error. Only exact keys in the target section are removed; other user
+    settings and comments are left alone.
+    """
+    if not keys:
+        return text
+    out, cur = [], None
+    for line in text.splitlines():
+        s = line.strip()
+        m = re.match(r"^\[([A-Za-z0-9_.-]+)\]\s*$", s)
+        if m:
+            cur = m.group(1)
+            out.append(line)
+            continue
+        if cur == section and _line_key(line) in keys:
+            continue
+        out.append(line)
+    return "\n".join(out) + ("\n" if text.endswith("\n") else "")
+
+
 def apply_skin(name, dry):
     """Write (or refresh) the managed skin blocks. Idempotent: reapplying the same skin twice, or
     switching from one skin to another, always starts from a clean baseline (skin blocks stripped
     first) so no stale fragment is ever left behind."""
-    theme_lines, ui_lines = load_skin_sections(name)
+    sections = load_skin_sections(name)
+    theme_lines = sections.pop("theme.custom", [])
+    ui_lines = sections.pop("ui", [])
     old = open(HERDR_CFG).read() if os.path.isfile(HERDR_CFG) else ""
     clean = _strip_skin_blocks(old)
+    clean = _remove_section_keys(clean, "ui", {_line_key(line) for line in ui_lines})
 
     ui_block = "\n".join([SKIN_UI_BEGIN,
                           "# Managed by herdr-extensions (applied by `herdr-extensions skin %s`)." % name,
@@ -1065,6 +1094,8 @@ def apply_skin(name, dry):
              "[theme.custom]"] + theme_lines
     if not ui_spliced:
         lines += ["", "[ui]"] + ui_lines
+    for section in sorted(sections):
+        lines += ["", "[%s]" % section] + sections[section]
     lines.append(SKIN_END)
     block = "\n".join(lines) + "\n"
 

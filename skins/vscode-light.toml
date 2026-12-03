@@ -25,3 +25,16 @@ accent = "#005FB8"
 pane_borders = true
 pane_gaps = false
 hide_tab_bar_when_single_tab = true
+sidebar_width = 30
+sidebar_min_width = 22
+sidebar_max_width = 34
+sidebar_collapsed_mode = "compact"
+agent_panel_sort = "priority"
+
+[ui.sidebar.agents]
+row_gap = 0
+rows = [["state_icon", { token = "workspace", fg = "#3B3B3B", bold = true }, { token = "tab", fg = "#6E6E6E", dim = true }], [{ token = "agent", fg = "#005FB8" }, { token = "state_text", fg = "#987116" }]]
+
+[ui.sidebar.spaces]
+row_gap = 0
+rows = [["state_icon", { token = "workspace", fg = "#3B3B3B", bold = true }], [{ token = "branch", fg = "#267F99" }, { token = "git_status", fg = "#987116" }]]
