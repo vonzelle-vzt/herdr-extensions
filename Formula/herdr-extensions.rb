@@ -9,8 +9,8 @@
 class HerdrExtensions < Formula
   desc "Turn herdr into a terminal IDE: editor, LSP diagnostics, panels, live preview"
   homepage "https://github.com/vonzelle-vzt/herdr-extensions"
-  url "https://github.com/vonzelle-vzt/herdr-extensions/archive/refs/tags/v0.18.0.tar.gz"
-  sha256 "064d0b56f3105c5d5787ee3adf014eac3269f5275ff0b75b199569495e0d39df"
+  url "https://github.com/vonzelle-vzt/herdr-extensions/archive/refs/tags/v0.19.0.tar.gz"
+  sha256 "bc99a94a51be0a27e52ded9e8b185dccc3c649f37632b717460265ff6f8c4520"
   license "MIT"
 
   # Stdlib-only Python 3.9+, which is what macOS ships -- so no python dependency is declared and
