@@ -1,5 +1,5 @@
-# herdr-extensions — manifest template. `herdr-extensions install` renders the executable paths
-# and copies the plugin scripts. Do not hand-edit the installed copy.
+# herdr-extensions — herdr plugin manifest. TEMPLATE: @@SPICEEDIT@@, @@LAZYGIT@@ and @@HERDR@@ are replaced with
+# absolute paths by `herdr-extensions install`. Do not hand-edit the installed copy; it is regenerated.
 #
 # LAYOUT this produces (prefix = ctrl+b), every panel toggling on repeat:
 #   prefix+shift+e  editor panel, LEFT of the agent    (VS Code shift+cmd+E, explorer + editor)
@@ -9,7 +9,7 @@
 # 🔴 KEY CHOICE IS NOT COSMETIC. A [[keys.command]] entry silently OVERRIDES a herdr built-in --
 # no warning, no log, the built-in just stops working. v0.1.0 shipped prefix+e / prefix+g /
 # prefix+r and destroyed edit_scrollback, goto (the fuzzy space/tab/agent picker) and resize_mode
-# on every machine that installed it. `herdr-extensions
+# on every machine that installed it. herdr reserves prefix bindings; `herdr-extensions
 # doctor --keymap` re-derives that set from the installed binary and install refuses on a clash.
 #
 # WHY THE PATHS ARE TEMPLATED AND ABSOLUTE: the herdr server is launched by launchd, so it execs
@@ -53,9 +53,12 @@ placement = "split"
 command = ["@@LAZYGIT@@"]
 
 # ---------------------------------------------------------------------------------------------
-# Panel bundle. Each bash script in libexec/ is copied next to open-panel.sh at install time
-# (see render_plugin()). Commands run with the plugin directory as their working directory.
-# Panels print to stdout and wait for input so the pane persists.
+# Panel bundle. Each is a plain bash script in libexec/, copied next to open-panel.sh at install
+# time (see render_plugin() in bin/herdr-extensions) and referenced here by that same relative
+# path — herdr execs [[panes]] commands with the plugin directory as cwd, same as `open-panel.sh`
+# itself, so no @@-templating is needed for these (external binaries such as spiceedit, lazygit and herdr
+# need an absolute, machine-specific path). Every script prints to stdout and then waits for
+# a keypress so the pane persists; it closes when the script exits.
 # ---------------------------------------------------------------------------------------------
 
 [[panes]]
@@ -203,6 +206,10 @@ command = ["bash", "open-panel.sh", "git", "Git", "split", "down", "key", "no", 
 # a persistent VS-Code-style output panel rather than a left/right editor-adjacent split.
 # ---------------------------------------------------------------------------------------------
 
+# Divider nudge. Herdr 0.8.2+ has optional keys.resize_pane_* settings, unbound by default.
+# These two bindings keep one-keypress resize available without configuration. Users who bind
+# the native keys can ignore ours.
+# Direction is where the DIVIDER moves, which stays predictable regardless of which pane has focus.
 # Image input. Terminals carry text, not image bytes, so there is no way to paste a PNG into a pane --
 # but an agent reads image PATHS natively, which reduces the whole problem to typing a path onto the
 # prompt line. That works fully locally; herdr's own image paste is --remote only because it tries to
@@ -220,6 +227,20 @@ platforms = ["linux", "macos"]
 title = "Paste an image to the agent"
 description = "Stage the clipboard image (or the newest screenshot) and type its path into the agent pane."
 command = ["bash", "image-paste.sh"]
+
+[[actions]]
+id = "resize-wider"
+platforms = ["linux", "macos"]
+title = "Move the split divider right"
+description = "Nudge the divider between this pane and its neighbour one step to the right."
+command = ["bash", "resize-pane.sh", "right", "0.05"]
+
+[[actions]]
+id = "resize-narrower"
+platforms = ["linux", "macos"]
+title = "Move the split divider left"
+description = "Nudge the divider between this pane and its neighbour one step to the left."
+command = ["bash", "resize-pane.sh", "left", "0.05"]
 
 [[actions]]
 id = "open-problems"
@@ -324,13 +345,17 @@ command = ["bash", "open-panel.sh", "conflicts", "Conflicts", "split", "down", "
 on = "workspace.created"
 command = ["bash", "open-panel.sh", "editor", "Edit", "split", "right", "auto", "yes", "88", "70"]
 
+# Use system Python and absolute executable paths because launchd omits Homebrew and user bin dirs.
 [[actions]]
 id = "open-file-link"
+platforms = ["linux", "macos"]
 title = "Send file link to the editor"
 command = ["/usr/bin/python3", "open-file-link.py", "@@SPICEEDIT@@", "@@HERDR@@"]
 
+# Herdr routes Control-clicks here only while ui.mouse_capture is enabled.
 [[link_handlers]]
 id = "local-file"
+platforms = ["linux", "macos"]
 title = "Send local file link to the editor"
 pattern = "(?i)^file://(?:localhost)?/"
 action = "open-file-link"

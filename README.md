@@ -299,6 +299,7 @@ break, because there are no plugins.
 | `ctrl+b` `shift+z` | **Spaces** — list every herdr workspace; focus, rename, or close one. |
 | `ctrl+b` `shift+i` | **Image watcher** — drop an image on your Desktop and it goes to the agent. |
 | `ctrl+b` `i` | **Paste an image** — clipboard screenshot, or the newest capture, typed as a path to the agent. |
+| `ctrl+b` `shift+l` / `shift+h` | Nudge the split divider right / left. |
 
 Plus a VS Code skin for herdr itself:
 
@@ -321,13 +322,14 @@ That is fixed, and it will not happen again: the reserved set is re-derived from
 
 ### Resize panes
 
-Herdr 0.8.2 added direct resize keys. In `~/.config/herdr/config.toml`, assign keys under
+Herdr 0.8.2+ has optional direct resize keys, unbound by default. This package keeps its two
+shortcuts so the divider can be nudged without configuration. If you bind the native keys, you
+can ignore the package shortcuts. In `~/.config/herdr/config.toml`, assign keys under
 `[keys]` using `resize_pane_left`, `resize_pane_down`, `resize_pane_up`, and
 `resize_pane_right`. Check the current built-ins with `herdr --default-config` and check
 your config for existing `[keys]` and `[[keys.command]]` assignments before choosing keys.
 `herdr-extensions doctor --keymap` lists the reserved bindings and reports collisions with
-custom commands. Upgrading the extensions refreshes the managed block and removes the old
-`prefix+shift+h` and `prefix+shift+l` plugin commands. `prefix+r` still enters resize mode.
+custom commands. `prefix+r` still enters resize mode.
 
 ### Follow local file links
 
@@ -469,7 +471,7 @@ terminals that does inline images, OSC 52 clipboard, *and* Nerd Fonts.
 | See the app | `ctrl+b` `shift+a` |
 | Show the agent a screenshot | copy it, then `ctrl+b` `i` |
 | Show the agent a file | drag it onto the prompt |
-| More room for the editor | Herdr resize mode (`ctrl+b` `r`) or a configured resize key |
+| More room for the editor | `ctrl+b` `shift+l` |
 
 ### Working with an agent
 
@@ -480,7 +482,7 @@ submitting, so you add your question after it. Screenshot a broken layout and as
 rather than writing a paragraph describing it.
 
 **Keep the code visible.** The editor sits left of the agent, so you can read what it is changing
-while it changes it. Use Herdr’s resize mode or a configured resize key to adjust the balance.
+while it changes it. `ctrl+b` `shift+l` / `shift+h` shifts the balance when you need more of one.
 
 ### Uninstalling
 
@@ -506,8 +508,16 @@ neither of which Apple Terminal supports at all.
 entry silently overrides a herdr built-in, and herdr gets the blame. The audit covers your own
 bindings too, not just ours.
 
-**Resize mode does not start.** Check whether a custom command shadows `prefix+r`
-(`resize_mode`). `herdr-extensions doctor --keymap` reports this collision.
+**A pane will not resize.** herdr reserves `prefix+r` for `resize_mode`, so
+anything bound to `prefix+r` prevents resize mode from starting — the symptom is a divider that seems
+stuck rather than a missing keybinding. The `persiyanov.reviewr` plugin binds `prefix+r` by default;
+move it to `prefix+shift+c`. `doctor --keymap` names this specific collision, and note that
+`prefix+shift+r` is *also* reserved, so it is not the escape hatch it looks like.
+
+**Dragging the divider with the mouse does nothing.** The package moves the divider through keybindings.
+`ctrl+b` `shift+l` / `shift+h` nudge the divider one step each, which is the closest
+substitute available from outside herdr. (`mouse_capture = true` also forwards mouse events to any
+pane app that requests them, so a drag starting *inside* a pane reaches that app rather than herdr.)
 
 **The panel is too big, or says "Window too small — please resize".** These are the same problem.
 `herdr plugin pane open` has no `--ratio`, so plugin panels open at a hard 50/50, while the editor
@@ -596,7 +606,9 @@ work**: it installs whatever is missing — the editor, `lazygit`, a Nerd Font, 
 the plugin, and injects the keybindings. Run it with `--no-deps` to manage the dependencies yourself.
 
 Requires **herdr ≥ 0.9.0**. Upgrade Herdr before installing this version, or stay on
-herdr-extensions v0.18.0 if you need to keep an older Herdr.
+herdr-extensions v0.18.0 if you need to keep an older Herdr. Herdr is deliberately *not* a Homebrew
+dependency, because `herdr-extensions doctor` reports a missing or too-old herdr far more usefully
+than brew's resolver would.
 
 <details>
 <summary>Both paths are verified against a real install, not just documented</summary>

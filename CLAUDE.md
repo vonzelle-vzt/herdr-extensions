@@ -21,6 +21,7 @@ your comments and settings survive.
 bin/herdr-extensions      the whole CLI: install / uninstall / doctor / skin
 plugin/herdr-plugin.toml  herdr plugin manifest — a TEMPLATE, rendered at install time
 plugin/open-panel.sh      launcher: decides open/focus/close, project scope, and panel geometry
+plugin/resize-pane.sh     one-keypress divider nudge
 plugin/open-file-link.py  send local file links to herdr-edit
 plugin/image-paste.sh     stage a clipboard image and type its path to the agent
 libexec/<panel>           one script per panel: problems search todo blame markdown tests debug preview
@@ -65,7 +66,7 @@ in the filename variable. Use `\x1f`. This hit all seven panels at once.
 - **Panels** live in `libexec/`, print to stdout, then wait for a keypress so the pane persists.
   Everything in `libexec/` is treated as a panel by `check-panels.sh` and tested against the
   active-file contract — so a helper that is *not* a panel belongs in `plugin/` instead
-  (`open-file-link.py`, `image-paste.sh`).
+  (`resize-pane.sh`, `open-file-link.py`, `image-paste.sh`).
 - **Repo-scoped vs file-scoped.** Repo-scoped panels (search, todo, problems, tests, debug) must name
   the repo when no file is open; file-scoped ones (blame, markdown) must *say* they have no file
   rather than guessing. Oracle 16c enforces the distinction.
@@ -143,5 +144,6 @@ bite from here too:
   all live in [herdr-edit](https://github.com/vonzelle-vzt/herdr-edit). See
   [UPSTREAM.md](UPSTREAM.md) for what moved and what is still owed upstream.
 - **Patches to herdr.** herdr is a third-party binary. Missing herdr features get worked around from
-  outside. Herdr now provides its own one-keypress resize settings. Its issue tracker accepts
+  outside, never forked around. `plugin/resize-pane.sh` provides one-keypress nudges because
+  Herdr leaves its native direct resize keys unbound by default. Herdr's issue tracker accepts
   only reproducible bugs on its template and auto-closes feature requests, so do not send them there.

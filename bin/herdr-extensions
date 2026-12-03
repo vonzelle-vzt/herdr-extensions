@@ -83,13 +83,19 @@ KEYS = [
     ("prefix+shift+v", "open-markdown", "Markdown preview (glow) of the active file, below (VS Code shift+cmd+V)"),
     ("prefix+d", "open-debug", "Debug panel: launch configs + adapter handoff (VS Code ctrl+shift+D)"),
     ("prefix+shift+u", "open-tests", "Tests panel: vitest/jest/pytest, below"),
+    # Herdr leaves its optional native direct resize keys unbound, so give the divider a
+    # one-keypress nudge. shift+h/shift+l mirror herdr's own h/l pane-navigation direction.
     # Images: stage the clipboard image (or newest screenshot) and type its path to the agent.
     ("prefix+shift+a", "open-preview", "Preview panel: render the dev server (app) in a pane"),
     ("prefix+i", "paste-image", "paste an image/screenshot path to the agent"),
+    # prefix+shift+c is free against herdr's reserved bindings; prefix+r and prefix+shift+r are
+    # BOTH taken (prefix+r is herdr's resize-mode binding) so neither was an option here.
     ("prefix+shift+j", "open-project", "Open a project: re-root the editor and this space on a repo"),
     ("prefix+shift+i", "open-images", "Image watcher: new images on Desktop/Downloads go to the agent"),
     ("prefix+shift+k", "open-review", "Review panel: comment on the agent's diff and send it back"),
     ("prefix+shift+y", "open-conflicts", "Conflict Guard: show agents sharing a checkout"),
+    ("prefix+shift+l", "resize-wider", "move the split divider right one step"),
+    ("prefix+shift+h", "resize-narrower", "move the split divider left one step"),
     # Right-click is the discoverable way to rename/close a space, and Terminal.app SWALLOWS
     # Button3, so it does not work there at all -- the only paths left are herdr's own keybindings
     # (prefix+shift+w rename, prefix+shift+d close, prefix+w the picker), which nobody remembers.
@@ -691,6 +697,10 @@ def render_plugin(dry, projects_root, dst=None):
     launcher = (open(src_launcher).read()
                 .replace("@@PROJECTS_ROOT@@", projects_root)
                 .replace("@@HERDR@@", herdr_bin))
+    src_resize = os.path.join(REPO, "plugin", "resize-pane.sh")
+    if not os.path.isfile(src_resize):
+        die("package file missing: %s" % src_resize)
+    resizer = open(src_resize).read().replace("@@HERDR@@", herdr_bin)
     link_action = os.path.join(REPO, "plugin", "open-file-link.py")
     if not os.path.isfile(link_action):
         die("package file missing: %s" % link_action)
@@ -733,6 +743,7 @@ def render_plugin(dry, projects_root, dst=None):
     os.makedirs(out_dir, exist_ok=True)
     changed = False
     files = [("herdr-plugin.toml", manifest, 0o644), ("open-panel.sh", launcher, 0o755),
+             ("resize-pane.sh", resizer, 0o755),
              ("open-file-link.py", open(link_action).read(), 0o644),
              ("image-paste.sh", imgpaste, 0o755), ("project.sh", projectsh, 0o755)]
     # Panel scripts are copied verbatim EXCEPT for the same absolute-path templating the manifest

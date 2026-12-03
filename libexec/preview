@@ -8,7 +8,8 @@
 #   * headless Chrome screenshot + inline image protocol — actual pixels, actual layout, and both
 #     halves are already present on any machine with Chrome and a modern terminal.
 # So: screenshot the page, render it inline. Herdr enables pane images by default through
-# `terminal.kitty_graphics`. Chafa degrades to blocks without a compatible outer terminal.
+# `terminal.kitty_graphics`. A terminal that
+# implements it (Ghostty, kitty, WezTerm) gives real pixels; chafa degrades to blocks elsewhere.
 #
 # 🔴 Terminal.app implements NO image protocol, ever. There is no fallback that makes this look right
 # there, so the panel says so instead of drawing mush.

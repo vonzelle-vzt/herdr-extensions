@@ -73,9 +73,11 @@ def main(editor, herdr):
     except OSError as exc:
         notify(herdr, "could not send file link to the editor (errno %s): %s" % (exc.errno, label))
         return
+    # Exit 0 means herdr-edit queued the request. The editor consumes it asynchronously.
     if status == 0:
         notify(herdr, "sent " + label + suffix)
     elif status == 3:
+        # Exit 3 means herdr-edit found no running instance for the file's project.
         notify(herdr, "no editor is open on that project: " + label)
     else:
         notify(herdr, "could not send file link to the editor (exit %s): %s" % (status, label))
