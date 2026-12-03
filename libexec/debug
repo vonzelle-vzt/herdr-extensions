@@ -53,6 +53,42 @@ STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/spiceedit"
 ACTIVE_JSON="$STATE_DIR/active.json"
 SESSION_JSON="$STATE_DIR/debug-session.json"
 
+# Control-click links. Each location the panel prints is also an OSC 8 file:// hyperlink, which the
+# plugin link handler (open-file-link.py) turns into the same --open-at call Enter makes. herdr
+# routes the click only on 0.9.0+ with ui.mouse_capture on; without that the text is still plain
+# text and the keys still work, so nothing depends on the link.
+#
+# Only when stdout is a terminal: a pipe, a test or a log must not receive escape bytes it will
+# print literally. HERDR_PANEL_NO_LINKS=1 turns them off; HERDR_PANEL_LINKS=1 forces them on, which
+# is how the test suite sees them without a tty.
+#
+# The helper sits beside this script once installed (render_plugin flattens plugin/ and libexec/
+# into one directory) and in ../plugin in a checkout. Missing helper means no links, not an error.
+LINK_HELPER="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/panel_file_link.py"
+if [ ! -f "$LINK_HELPER" ]; then
+  LINK_HELPER="$(cd "$(dirname "$0")/../plugin" 2>/dev/null && pwd)/panel_file_link.py"
+fi
+# Decided ONCE, here, while stdout is still the pane. Every place that prints a location runs
+# inside a pipe (render_body | trunc_width) or a $( ), where `[ -t 1 ]` is false -- asking there
+# turned the links off for every real user while the forced-on test stayed green.
+PANEL_LINKS=0
+if [ -z "${HERDR_PANEL_NO_LINKS:-}" ] && [ -f "$LINK_HELPER" ]; then
+  if [ -n "${HERDR_PANEL_LINKS:-}" ] || [ -t 1 ]; then
+    PANEL_LINKS=1
+  fi
+fi
+links_on() { [ "$PANEL_LINKS" = "1" ]; }
+
+# link_loc <file> <line> <label> -- print <label>, hyperlinked to file:line when links are on. The
+# label is passed in already formatted so the visible text is identical either way.
+link_loc() {
+  if links_on; then
+    "$PY" "$LINK_HELPER" "${repo:-/}" "$1" "$2" "$3" 2>/dev/null || printf '%s' "$3"
+  else
+    printf '%s' "$3"
+  fi
+}
+
 # term_width -- the pane current column count, re-read on every redraw so a SIGWINCH picks up the
 # new size rather than the one the panel opened at. Falls back to 80 when it cannot be determined
 # (a piped, non-tty invocation, as in the test suite, or no $TERM at all).
@@ -76,14 +112,39 @@ hr() {
 
 # trunc_width <width> -- clip each line of stdin to at most <width> columns, so a panel that was
 # drawn wide and then squeezed narrower does not leave stale-width lines wrapping into each other.
+#
+# Counts VISIBLE columns. A location may be wrapped in an OSC 8 hyperlink (see link_loc), whose
+# bytes take no columns: counting them clipped every linked line far too early, and cutting through
+# one leaves a link that never closes, which makes the rest of the pane clickable. So the escape
+# sequences are passed through whole, only the text between them is counted and cut, and a link
+# still open at the cut is closed right after the ellipsis.
 trunc_width() {
   "$PY" -c '
+import re
 import sys
 w = int(sys.argv[1])
+osc = re.compile("(\x1b\\]8;;[^\x1b]*\x1b\\\\)")
+CLOSE = "\x1b]8;;\x1b\\"
 for line in sys.stdin:
     line = line.rstrip("\n")
-    if len(line) > w:
-        line = line[: max(w - 1, 0)] + "…"
+    parts = osc.split(line)
+    if sum(len(p) for p in parts[0::2]) > w:
+        room = max(w - 1, 0)
+        out = []
+        is_open = False
+        for i, p in enumerate(parts):
+            if i % 2:
+                out.append(p)
+                is_open = p != CLOSE
+            elif len(p) <= room:
+                out.append(p)
+                room -= len(p)
+            else:
+                out.append(p[:room] + "…")
+                if is_open:
+                    out.append(CLOSE)
+                break
+        line = "".join(out)
     print(line)
 ' "$1"
 }
@@ -268,7 +329,7 @@ render_body() {
   session_line
 
   if [ "$sess_present" = "1" ] && [ "$sess_stale" != "1" ] && [ "$sess_state" = "stopped" ]; then
-    [ -n "$sess_file" ] && echo "stopped at: $(rel_path "$sess_file"):$sess_line"
+    [ -n "$sess_file" ] && echo "stopped at: $(link_loc "$sess_file" "$sess_line" "$(rel_path "$sess_file"):$sess_line")"
     [ -n "$sess_config" ] && echo "running: $(rel_path "$sess_config")"
   fi
   echo
@@ -277,10 +338,34 @@ render_body() {
   # rather than being squeezed through the \x1f scalar read. sel draws the marker, and the totals
   # come from the payload so a capped list can say it was capped -- a snapshot showing 20 of 400
   # frames with no note has told the reader the stack is 20 deep.
-  "$PY" - "$SESSION_JSON" "$repo" "$sel" <<'EOF'
+  local link_helper=""
+  links_on && link_helper="$LINK_HELPER"
+  "$PY" - "$SESSION_JSON" "$repo" "$sel" "$link_helper" <<'EOF'
 import json, os, sys
 
-path, repo, sel_raw = sys.argv[1], sys.argv[2], sys.argv[3]
+path, repo, sel_raw, link_helper = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+
+# linked(file, line, label, width) pads to width the way %-22s did, but counts only the label: the
+# hyperlink bytes take no columns, so padding the wrapped string would eat the gap after it.
+file_link = None
+if link_helper:
+    try:
+        import importlib.util
+        sys.dont_write_bytecode = True
+        spec = importlib.util.spec_from_file_location("panel_file_link", link_helper)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        file_link = mod.file_link
+    except Exception:
+        file_link = None
+
+
+def linked(file, line, label, width):
+    pad = " " * max(0, width - len(label))
+    if file_link and file:
+        return file_link(repo or "/", file, line, label) + pad
+    return label + pad
+
 try:
     doc = json.load(open(path))
     if not isinstance(doc, dict):
@@ -326,8 +411,9 @@ if frames and not stale:
         print("call stack (%d frames):" % len(frames))
     for i, f in enumerate(frames, 1):
         marker = "->" if i == sel else "  "
-        print("  %s %d  %-22s %s"
-              % (marker, i, "%s:%s" % (rel(f.get("file") or ""), f.get("line") or 0),
+        loc = "%s:%s" % (rel(f.get("file") or ""), f.get("line") or 0)
+        print("  %s %d  %s %s"
+              % (marker, i, linked(f.get("file"), f.get("line") or 0, loc, 22),
                  f.get("name") or "??"))
     print("")
 
@@ -352,8 +438,9 @@ if bps:
             bits.append("if %s" % b["condition"])
         if b.get("logMessage"):
             bits.append("log %s" % b["logMessage"])
-        print("     %-22s %s" % ("%s:%s" % (rel(b.get("file") or ""), b.get("line") or 0),
-                                 ", ".join(bits)))
+        loc = "%s:%s" % (rel(b.get("file") or ""), b.get("line") or 0)
+        print("     %s %s" % (linked(b.get("file"), b.get("line") or 0, loc, 22),
+                              ", ".join(bits)))
     print("")
 else:
     print("breakpoints: none set — press b to set one on the active line")
@@ -465,7 +552,7 @@ toggle_breakpoint() {
 # alive. Routing it through the debug request file would need the editor to hold a frame list that
 # matches the one on screen here, which is a second source of truth for no gain.
 open_selected_frame() {
-  local loc
+  local loc status
   loc="$("$PY" - "$SESSION_JSON" "$sel" <<'EOF'
 import json, sys
 try:
@@ -491,11 +578,13 @@ EOF
     note="editor not found at $EDITOR_BIN — cannot open $loc"
     return
   fi
-  if "$EDITOR_BIN" --open-at "$loc" >/dev/null 2>&1; then
-    note="opened frame $sel at $(rel_path "${loc%:*}"):${loc##*:}"
-  else
-    note="could not open $loc"
-  fi
+  "$EDITOR_BIN" --open-at "$loc" >/dev/null 2>&1
+  status=$?
+  case "$status" in
+    0) note="sent frame $sel at $(rel_path "${loc%:*}"):${loc##*:}" ;;
+    3) note="no editor is open on that project: $loc" ;;
+    *) note="could not send $loc (exit $status)" ;;
+  esac
 }
 
 # WAIT_TICKS -- how long to wait for the editor to publish a NEW session after a request, at 0.2s a

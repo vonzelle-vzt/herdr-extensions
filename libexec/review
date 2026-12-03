@@ -176,7 +176,21 @@ print_diff() {
   # pager inside a herdr pane and the panel appears to hang.
   if [ -x "$DELTA_BIN" ] && [ -z "${HERDR_REVIEW_NO_DELTA:-}" ]; then
     if [ -s "$diff_tmp" ]; then
-      "$DELTA_BIN" --line-numbers --paging=never --no-gitconfig <"$diff_tmp" 2>/dev/null && {
+      # Control-click links: delta can emit an OSC 8 hyperlink on every file header and line
+      # number itself, and it does its own width accounting, so the links cost no columns. The
+      # format is the one the plugin link handler (open-file-link.py) parses. Only on a terminal,
+      # and off with HERDR_PANEL_NO_LINKS=1; HERDR_PANEL_LINKS=1 forces them on for tests. delta
+      # resolves {path} against its working directory, hence the cd into the repo.
+      #
+      # The fallback renderer below gets no links: it clips by character count, and a hyperlink
+      # cut in half leaves the rest of the pane clickable.
+      local -a link_args
+      link_args=()
+      if [ -z "${HERDR_PANEL_NO_LINKS:-}" ] && { [ -n "${HERDR_PANEL_LINKS:-}" ] || [ -t 1 ]; }; then
+        link_args=(--hyperlinks --hyperlinks-file-link-format "file://{path}#L{line}")
+      fi
+      (cd "$repo" 2>/dev/null && "$DELTA_BIN" --line-numbers --paging=never --no-gitconfig \
+        ${link_args[@]+"${link_args[@]}"} <"$diff_tmp" 2>/dev/null) && {
         rm -f "$diff_tmp"
         return 0
       }
@@ -488,11 +502,13 @@ while :; do
         if [ -n "$repo_root" ] && [ ! -e "$target" ] && [ -e "$repo_root/$target" ]; then
           loc="$repo_root/$loc"
         fi
-        if "$EDITOR_BIN" --open-at "$loc" 2>/dev/null; then
-          echo "opened $loc in the editor"
-        else
-          echo "could not open $loc"
-        fi
+        "$EDITOR_BIN" --open-at "$loc" 2>/dev/null
+        status=$?
+        case "$status" in
+          0) echo "sent $loc" ;;
+          3) echo "no editor is open on that project: $loc" ;;
+          *) echo "could not send $loc (exit $status)" ;;
+        esac
       fi
       ;;
     "") ;;
