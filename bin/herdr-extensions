@@ -23,7 +23,9 @@ import shutil
 import subprocess
 import sys
 
-VERSION = "0.18.0"
+VERSION = "0.19.0"
+MIN_HERDR_VERSION = (0, 9, 0)
+MIN_HERDR_LABEL = ".".join(map(str, MIN_HERDR_VERSION))
 
 HOME = os.path.expanduser("~")
 # realpath, NOT abspath. Both documented install paths put a SYMLINK on PATH -- install.sh does
@@ -59,7 +61,7 @@ PANEL_SCRIPTS = ["problems", "search", "todo", "blame", "markdown", "tests", "de
 # Keybindings we inject: (key, action id, human description).
 #
 # 🔴 EVERY KEY HERE MUST BE CHECKED AGAINST HERDR'S OWN DEFAULTS FIRST. `herdr --default-config`
-# reserves 39 prefix bindings on 0.7.5, and a [[keys.command]] entry silently WINS over the built-in — no
+# lists the current prefix bindings. A [[keys.command]] entry silently WINS over the built-in — no
 # warning, no log line, the built-in simply stops working. v0.1.0 of this package shipped three
 # such collisions and destroyed `edit_scrollback` (prefix+e), `goto` (prefix+g — the fuzzy
 # space/tab/agent picker) and `resize_mode` (prefix+r) on every machine that installed it.
@@ -81,13 +83,13 @@ KEYS = [
     ("prefix+shift+v", "open-markdown", "Markdown preview (glow) of the active file, below (VS Code shift+cmd+V)"),
     ("prefix+d", "open-debug", "Debug panel: launch configs + adapter handoff (VS Code ctrl+shift+D)"),
     ("prefix+shift+u", "open-tests", "Tests panel: vitest/jest/pytest, below"),
-    # herdr has no mouse divider drag and only a modal resize (prefix+r), so give the divider a
+    # Herdr leaves its optional native direct resize keys unbound, so give the divider a
     # one-keypress nudge. shift+h/shift+l mirror herdr's own h/l pane-navigation direction.
     # Images: stage the clipboard image (or newest screenshot) and type its path to the agent.
     ("prefix+shift+a", "open-preview", "Preview panel: render the dev server (app) in a pane"),
     ("prefix+i", "paste-image", "paste an image/screenshot path to the agent"),
-    # prefix+shift+c is free against herdr's 39 reserved bindings; prefix+r and prefix+shift+r are
-    # BOTH taken (prefix+r is herdr's only resize binding) so neither was an option here.
+    # prefix+shift+c is free against herdr's reserved bindings; prefix+r and prefix+shift+r are
+    # BOTH taken (prefix+r is herdr's resize-mode binding) so neither was an option here.
     ("prefix+shift+j", "open-project", "Open a project: re-root the editor and this space on a repo"),
     ("prefix+shift+i", "open-images", "Image watcher: new images on Desktop/Downloads go to the agent"),
     ("prefix+shift+k", "open-review", "Review panel: comment on the agent's diff and send it back"),
@@ -687,6 +689,7 @@ def render_plugin(dry, projects_root, dst=None):
     manifest = (manifest
                 .replace("@@SPICEEDIT@@", spice)
                 .replace("@@LAZYGIT@@", lazy)
+                .replace("@@HERDR@@", herdr_bin)
                 .replace("@@PLUGIN_DIR@@", out_dir))
     # open-panel.sh shells `herdr workspace list` to resolve a new space's LABEL to a project under
     # PROJECTS_ROOT. It hardcoded a bare `herdr` until v0.15.1, so that lookup silently returned
@@ -698,6 +701,9 @@ def render_plugin(dry, projects_root, dst=None):
     if not os.path.isfile(src_resize):
         die("package file missing: %s" % src_resize)
     resizer = open(src_resize).read().replace("@@HERDR@@", herdr_bin)
+    link_action = os.path.join(REPO, "plugin", "open-file-link.py")
+    if not os.path.isfile(link_action):
+        die("package file missing: %s" % link_action)
     src_img = os.path.join(REPO, "plugin", "image-paste.sh")
     if not os.path.isfile(src_img):
         die("package file missing: %s" % src_img)
@@ -738,6 +744,7 @@ def render_plugin(dry, projects_root, dst=None):
     changed = False
     files = [("herdr-plugin.toml", manifest, 0o644), ("open-panel.sh", launcher, 0o755),
              ("resize-pane.sh", resizer, 0o755),
+             ("open-file-link.py", open(link_action).read(), 0o644),
              ("image-paste.sh", imgpaste, 0o755), ("project.sh", projectsh, 0o755)]
     # Panel scripts are copied verbatim EXCEPT for the same absolute-path templating the manifest
     # gets: the preview panel shells out to chafa and Chrome, and under launchd's PATH neither a bare
@@ -1240,8 +1247,9 @@ def cmd_install(args):
     v = herdr_version()
     if not herdr_bin():
         die("herdr is not installed — see https://herdr.dev")
-    if v and v < (0, 7, 0):
-        die("herdr %s is too old; plugins need >= 0.7.0" % ".".join(map(str, v)))
+    if v and v < MIN_HERDR_VERSION:
+        die("herdr %s is too old; this plugin needs >= %s for file links"
+            % (".".join(map(str, v)), MIN_HERDR_LABEL))
     ok("herdr %s" % (".".join(map(str, v)) if v else "(version unknown)"))
 
     # Fail fast if the server cannot answer: `plugin link` and `server reload-config` would both be
@@ -1363,6 +1371,20 @@ def cmd_uninstall(args):
     return 0
 
 
+def mouse_capture_disabled(config):
+    """Recognize the false boolean in Herdr's normal [ui] or dotted setting form."""
+    table = ""
+    for line in config.splitlines():
+        setting = line.split("#", 1)[0].strip()
+        if setting.startswith("["):
+            table = setting
+        elif table == "[ui]" and re.fullmatch(r"mouse_capture\s*=\s*false", setting):
+            return True
+        elif not table and re.fullmatch(r"ui\s*\.\s*mouse_capture\s*=\s*false", setting):
+            return True
+    return False
+
+
 def cmd_doctor(_args=None):
     head("herdr-extensions doctor")
     fails = 0
@@ -1372,8 +1394,9 @@ def cmd_doctor(_args=None):
     if not herdr_bin():
         bad("herdr not installed")
         fails += 1
-    elif v and v < (0, 7, 0):
-        bad("herdr %s < 0.7.0 (plugins unsupported)" % ".".join(map(str, v)))
+    elif v and v < MIN_HERDR_VERSION:
+        bad("herdr %s < %s (this plugin requires local file link support)"
+            % (".".join(map(str, v)), MIN_HERDR_LABEL))
         fails += 1
     else:
         ok("herdr %s at %s" % (".".join(map(str, v)) if v else "?", herdr_bin()))
@@ -1419,8 +1442,15 @@ def cmd_doctor(_args=None):
         bad("manifest missing at %s" % manifest)
         fails += 1
 
-    head("Keybindings")
     cfg = open(HERDR_CFG).read() if os.path.isfile(HERDR_CFG) else ""
+    capture_config = os.environ.get("HERDR_CONFIG_PATH", HERDR_CFG)
+    capture_cfg = cfg if capture_config == HERDR_CFG else (
+        open(capture_config).read() if os.path.isfile(capture_config) else "")
+    if mouse_capture_disabled(capture_cfg):
+        bad("ui.mouse_capture is off — file:// links cannot invoke the editor action")
+        fails += 1
+
+    head("Keybindings")
     if BEGIN in cfg and END in cfg:
         ok("managed block present (%s)" % ", ".join(k for k, _a, _d in KEYS))
     else:

@@ -70,7 +70,7 @@ navigable are missing precisely where an agent is doing the navigating.**
 | **Spaces** | `ctrl+b shift+z` | list/focus/rename/close herdr workspaces; panels reflow on `SIGWINCH` |
 | **Runtime diagnostics** | in the Problems panel | console errors + uncaught exceptions from the app Preview is driving, mapped to `file:line` |
 | **AI commit messages** | in `lazygit` | a custom command drafting a subject from the staged diff via the local `claude` CLI |
-| Divider nudge | `ctrl+b shift+l/h` | works around the absence of mouse divider drag |
+| Divider nudge | `ctrl+b shift+l/h` | one-keypress resize while the optional native bindings are unbound |
 | VS Code skin | `herdr-extensions skin` | herdr's own chrome, two variants + reset |
 | Format-on-save resolver | `herdr-fmt` | vendored prettier wins over global, monorepo-safe |
 | Language servers | `install` | scans one level into `--projects-root` and installs a server per language actually found, reported by `doctor` |
@@ -106,8 +106,7 @@ answer the need with two herdr panes rather than one — see
   preview on the same file — and building a third view duplicates that rather than closing a gap.
 - **Containers / devcontainers.** Dropped, not planned. Out of scope for a package that installs onto
   the host `PATH` by design; a devcontainer story belongs to herdr itself, not to this installer.
-- **Mouse divider drag.** Not ours to build: herdr 0.7.5 has no divider-drag action at all. Worked
-  around with one-keypress nudges (`ctrl+b shift+l/h`).
+- **Pane resizing.** Herdr owns resize mode and optional direct resize keys. The package supplies default nudges.
 - **Windows.** macOS and Linux only.
 - **Notifications, mobile/remote access, agent orchestration, session restore, token dashboards, tab
   naming, fuzzy navigation.** Crowded, healthy categories — 22, 17, 49, 17, 6, 16 and 46 plugins

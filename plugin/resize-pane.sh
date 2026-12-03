@@ -3,15 +3,9 @@
 #
 #   resize-pane.sh <left|right|up|down> [amount]
 #
-# WHY THIS EXISTS. herdr 0.7.5 has no mouse divider drag. Its full keybinding action list —
-# readable straight out of the binary — is split_vertical, close_pane, resize_mode, toggle_sidebar
-# and friends: there is no drag action and no sash concept anywhere, and `mouse_capture = true`
-# hands mouse events to any pane app that requests them, which a mouse-first editor does. So
-# grabbing the divider with the mouse does nothing, and the only built-in path is `resize_mode`
-# (prefix+r), a modal you enter and leave.
-#
-# This is the missing middle: one keypress moves the divider one step, the way cmd+alt+arrow does
-# in a normal IDE. It cannot make the mouse work — only herdr can do that — but it removes the mode.
+# WHY THIS EXISTS. Herdr 0.8.2+ has optional keys.resize_pane_* settings, unbound by default.
+# This package keeps its two bindings so one keypress moves the divider one step without
+# configuration, the way cmd+alt+arrow does in an IDE. If you bind the native keys, ignore ours.
 #
 # DIRECTION IS WHERE THE DIVIDER GOES, not which pane grows. That is herdr's own convention for
 # `pane resize --direction`, and it is the one that stays predictable no matter which pane has

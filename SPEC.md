@@ -96,8 +96,8 @@ requests to it, and that panel never speaks DAP. If it ever needs to, the split 
    built-in — no warning, no log line, the built-in simply stops responding, and the user blames
    herdr rather than the extension. v0.1.0 shipped `prefix+e`, `prefix+g` and `prefix+r` and so
    destroyed `edit_scrollback`, `goto` (the fuzzy space/tab/agent picker added in 0.6.3) and
-   `resize_mode` on every machine that installed it. herdr reserves **39** prefix bindings on
-   0.7.5. The reserved set is therefore re-derived from `herdr --default-config` **at runtime**,
+   `resize_mode` on every machine that installed it.
+   The reserved set is therefore re-derived from `herdr --default-config` **at runtime**,
    never hardcoded — herdr keeps adding actions, and a frozen table goes stale exactly when it
    matters. `install` refuses on a conflict (`--force` overrides); `doctor --keymap` audits the
    user's own bindings too, since theirs can break herdr just as easily as ours.
