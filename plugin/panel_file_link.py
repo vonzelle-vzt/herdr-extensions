@@ -17,3 +17,10 @@ def file_link(root, path, line, label):
         return label
     url_path = quote_from_bytes(os.fsencode(absolute))
     return "\x1b]8;;file://%s#L%s\x1b\\%s\x1b]8;;\x1b\\" % (url_path, line, label)
+
+
+if __name__ == "__main__":
+    # panel_file_link.py ROOT PATH LINE LABEL -- for the bash side of a panel, which cannot import.
+    import sys
+
+    sys.stdout.write(file_link(*sys.argv[1:5]))
